@@ -85,10 +85,10 @@ source myenv/bin/activate
 Install dependencies:
 
 ```bash
-pip install fastapi uvicorn sqlalchemy pydantic psycopg2-binary
+pip install -r requirements.txt
 ```
 
-Create a PostgreSQL database named `fastdb`. The connection string is hard-coded in `database.py` (`postgresql://postgres:9999@localhost:5432/fastdb`), so edit it to match your local Postgres user, password and port. Tables are created automatically on startup.
+Create a PostgreSQL database named `fastdb`. The connection string is read from the `DATABASE_URL` environment variable (the app refuses to start without it). Copy `.env.example` to `.env`, put your own credentials in it (`.env` is gitignored), then export it, e.g. `set -a; source .env; set +a`. Tables are created automatically on startup.
 
 Run backend:
 
@@ -159,8 +159,8 @@ http://localhost:3000
 * Backend must be running before frontend
 * `node_modules` and `myenv` are ignored using `.gitignore`
 * CORS configured for `http://localhost:3000`
-* Known behaviour: GET/PUT/DELETE on a missing id return HTTP 200 with a plain string (`"product not found"` etc.), not 404.
-* Known behaviour: `init_db()` in `main.py` is meant to seed 4 sample products, but it compares `.count` (a method, not called) to 0, so no seed data is ever inserted.
+* GET/PUT/DELETE on a missing id return 404; POST with an existing id returns 409.
+* `init_db()` seeds 4 sample products when the table is empty.
 
 ---
 
@@ -186,4 +186,4 @@ pip install -r requirements-dev.txt fastapi
 python -m pytest -q
 ```
 
-They cover all CRUD endpoints, 422 validation, the missing-id behaviour, duplicate ids, the seed-data bug above and the CORS rule.
+They cover all CRUD endpoints, 422 validation, the missing-id 404s, duplicate-id 409, seeding, the `DATABASE_URL` check and the CORS rule.

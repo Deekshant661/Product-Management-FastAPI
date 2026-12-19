@@ -1,9 +1,10 @@
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 #from fastapi library we import FastAPI Class
 from fastapi.middleware.cors import CORSMiddleware
 from models import Product
 from database import session, engine
 import database_models
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 
@@ -39,7 +40,7 @@ def get_db():
 def init_db():
     db = session()
 
-    count = db.query(database_models.Product).count
+    count = db.query(database_models.Product).count()
 
     if count==0:
         for product in products:
@@ -65,13 +66,17 @@ def get_product_by_id(id: int, db: Session = Depends(get_db)):
     db_product = db.query(database_models.Product).filter(database_models.Product.id == id).first()
     if db_product:
         return db_product
-    return "product not found"
+    raise HTTPException(status_code=404, detail="product not found")
         
 
 @app.post("/products")
 def add_product(product: Product, db: Session = Depends(get_db)):
     db.add(database_models.Product(**product.model_dump()))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=f"product with id {product.id} already exists")
     return product
 
 
@@ -85,8 +90,7 @@ def update_product(id: int, product: Product, db: Session = Depends(get_db)):
         db_product.quantity = product.quantity
         db.commit()
         return "Product updated successfully"
-    else:
-        return "no product found"
+    raise HTTPException(status_code=404, detail="product not found")
 
 @app.delete("/products/{id}")
 def delete_product(id: int, db: Session = Depends(get_db)):
@@ -96,6 +100,6 @@ def delete_product(id: int, db: Session = Depends(get_db)):
         db.commit()
         return "Product deleted"
     else:
-        return "Product not found"
+        raise HTTPException(status_code=404, detail="product not found")
 
 
